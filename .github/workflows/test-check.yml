@@ -1,0 +1,55 @@
+name: test-check
+
+on:
+  push:
+    branches:
+      - source
+
+jobs:
+  build:
+    # Use GitHub-hosted runner with Node available. The previous
+    # `self-hosted` runner didn't have `npm` installed, causing
+    # `make install` to fail with "npm: No such file or directory".
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        # Use repository root as working directory. The previous value `app`
+        # caused the runner to attempt to start in a non-existent folder.
+        working-directory: .
+
+    strategy:
+      matrix:
+        node-version: [20.x]
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v3
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'npm'
+
+      - run: make install
+      - run: make lint
+      - run: make test
+
+      - name: setup git config
+        run: |
+          git config user.name "Bot"
+          git config user.email "<>"
+
+      - name: Prepare template
+        run: |
+          git checkout --orphan main source
+          echo '' > controller.js
+          echo '' > model.js
+          echo '' > view.js
+          git add -A   
+          git commit --no-verify -m "Rebuild template (auto)"
+          git push -f --no-verify --set-upstream origin main
